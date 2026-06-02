@@ -20,40 +20,50 @@ SystemFsm::SystemFsm()
       _csvLogger(_timeSvc),
       _gpsService(_gpsDriver, _timeSvc, CFG_GPS_EN_PIN,
                   CFG_SD_ENABLE ? &_csvLogger : nullptr),
-      _displayService(_displayDriver, _gpsService, _timeSvc)
+      _wqService(Wire, CFG_RTD_I2C_ADDR, CFG_EC_I2C_ADDR,
+                 CFG_SD_ENABLE ? &_csvLogger : nullptr),
+      _displayService(_displayDriver, _gpsService, _timeSvc,
+                      CFG_WQ_ENABLE ? &_wqService : nullptr)
 {}
 
 // ── begin ────────────────────────────────────────────────────
 void SystemFsm::begin() {
-    // 1. Serial logger first – uptime-counter timestamps until RTC syncs.
+    // 1. Serial logger.
     Logger::begin(CFG_SERIAL_BAUD);
     LOG_INFO(TAG, "Swan Blues Ocean Sensing Platform – booting");
 
-    // 2. TimeService: reads Swan RTC; logs restored time or warns UNSYNCED.
-    //    Register with Logger immediately so that once needsSync() clears
-    //    (after the first GPS sync) all subsequent log lines automatically
-    //    switch to ISO 8601 UTC without any further intervention.
+    // 2. TimeService.
     _timeSvc.begin();
     Logger::setTimeService(&_timeSvc);
 
-    // 3. CsvLogger: initialise SD card.  Failure is non-fatal; GpsService
-    //    holds a nullptr when CFG_SD_ENABLE is false so logFix() is a no-op.
+    // 3. CsvLogger.
     if (CFG_SD_ENABLE) {
         if (!_csvLogger.begin(CFG_SD_CS_PIN)) {
             LOG_WARN(TAG, "SD card not available – CSV logging disabled");
         }
     }
 
-    // 4. GpsService: configures EN pin, arms duty-cycle timer.
+    // 4. GpsService.
     _gpsService.begin();
 
-    // 5. DisplayService: initialises SSD1680 and shows first frame.
+    // 5. WaterQualityService (EZO-RTD + EZO-EC over I2C).
+    if (CFG_WQ_ENABLE) {
+        _wqService.begin();
+    }
+
+    // 6. DisplayService.
     _displayService.begin();
 
-    // 6. Scheduler tasks.
+    // 7. Scheduler tasks.
     _scheduler.addTask("gps_svc",
                        CFG_TICK_MS,
                        [this]() { _gpsService.update(); });
+
+    if (CFG_WQ_ENABLE) {
+        _scheduler.addTask("wq_svc",
+                           CFG_TICK_MS,
+                           [this]() { _wqService.update(); });
+    }
 
     _scheduler.addTask("display_svc",
                        CFG_TICK_MS,

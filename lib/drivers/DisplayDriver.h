@@ -15,9 +15,11 @@
 //  base class.
 //
 //  Layout (text size 2, 12×16 px/char, 250×122 display):
-//    y=  0  datetime line  e.g. "22 May 2026 14:39:05"
-//    y= 24  latitude line  e.g. "44 12.123 N"
-//    y= 48  longitude line e.g. "122 12.123 W"
+//    y=  8  datetime   e.g. "22 May 2026 14:39:05"
+//    y= 32  latitude   e.g. "44 12.123 N"
+//    y= 56  longitude  e.g. "122 12.123 W"
+//    y= 80  temperature  e.g. "T: 4.512 C"
+//    y=104  salinity     e.g. "SAL: 35.123 PSU"
 // ============================================================
 #include "ArduinoSpi.h"
 #include <Adafruit_EPD.h>
@@ -26,11 +28,8 @@
 // ── SSD1680 gate-offset patch ────────────────────────────────
 class PatchedSSD1680 : public Adafruit_SSD1680 {
 public:
-    using Adafruit_SSD1680::Adafruit_SSD1680;   // inherit constructors
+    using Adafruit_SSD1680::Adafruit_SSD1680;
 
-    /// Write Driver Output Control (reg 0x01) to skip the 6
-    /// uninitialised gate rows at the top of the controller RAM.
-    /// Call once, immediately after begin().
     void applyGateOffset() {
         uint8_t buf[3] = {
             0x79,   // MUX: (122 - 1) = 121 = 0x79
@@ -51,48 +50,15 @@ public:
     /// Initialise the EPD hardware.  Returns false if begin() fails.
     bool begin();
 
-    /// Clear the display and draw three text lines, then trigger a
-    /// full e-ink refresh (blocks ~2–4 s while panel updates).
+    /// Clear the display and draw five text lines, then trigger a
+    /// full e-ink refresh (blocks ~2-4 s while panel updates).
+    /// Pass an empty string "" to leave a line blank.
     void render(const char* timeLine,
                 const char* latLine,
-                const char* lonLine);
+                const char* lonLine,
+                const char* tempLine,
+                const char* salLine);
 
 private:
-    PatchedSSD1680 _epd;   // patched subclass instead of bare Adafruit_SSD1680
+    PatchedSSD1680 _epd;
 };
-
-// #pragma once
-// // ============================================================
-// //  DisplayDriver.h  –  Adafruit SSD1680 e-ink display driver
-// //
-// //  Wraps Adafruit_SSD1680 (250×122 tri-color FeatherWing).
-// //  Callers supply pre-formatted strings; this class owns all
-// //  rendering details (layout, text size, colors).
-// //
-// //  Layout (text size 2, 12×16 px/char, 250×122 display):
-// //    y=  6  datetime line  e.g. "22 May 2026 14:39:05"
-// //    y= 42  latitude line  e.g. "44 12.123 N"
-// //    y= 78  longitude line e.g. "122 12.123 W"
-// // ============================================================
-// #include "ArduinoSpi.h"
-// #include <Adafruit_EPD.h>
-// #include <stdint.h>
-
-// class DisplayDriver {
-// public:
-//     DisplayDriver(ArduinoSpi& spi,
-//                   int8_t csPin, int8_t dcPin,
-//                   int8_t rstPin, int8_t sramCsPin, int8_t busyPin);
-
-//     /// Initialise the EPD hardware.  Returns false if begin() fails.
-//     bool begin();
-
-//     /// Clear the display and draw three text lines, then trigger a
-//     /// full e-ink refresh (blocks ~2–4 s while panel updates).
-//     void render(const char* timeLine,
-//                 const char* latLine,
-//                 const char* lonLine);
-
-// private:
-//     Adafruit_SSD1680 _epd;
-// };

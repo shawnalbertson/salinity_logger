@@ -7,22 +7,22 @@
 //  Examples: 26052718.CSV (2026-05-27 18:xx UTC)
 //            26052719.CSV (next hour rollover)
 //
-//  A row is appended on every call to logFix() (or future
-//  logSensorUpdate() calls).  The file is fully closed after
-//  each write so spontaneous power loss never corrupts data.
+//  Rows are written on every accepted GPS fix.  Sensor snapshot
+//  fields carry their most recent value into every row; callers
+//  update them independently at their own sampling rates.
 //
-//  CSV columns (v1):
-//    timestamp_utc, latitude_deg, longitude_deg
+//  CSV columns (v2):
+//    timestamp_utc, latitude_deg, longitude_deg,
+//    temperature_c, conductivity_uScm, salinity_psu
 //
-//  To add a sensor column:
-//    1. Add a snapshot field below (e.g. _snapshotTempC).
-//    2. Add a logSensorUpdate() method that updates the field
-//       and calls _writeRow().
-//    3. Extend the header string and row format in CsvLogger.cpp.
+//  Sensor fields are written as empty strings until the first
+//  valid reading arrives, so CSV consumers should treat empty
+//  as NaN.
 // ============================================================
 #include "TimeService.h"
 #include "GpsTypes.h"
 #include <stdint.h>
+#include <math.h>
 
 class CsvLogger {
 public:
@@ -33,10 +33,14 @@ public:
     bool begin(uint8_t csPin);
 
     /// Append one CSV row triggered by an accepted GPS fix.
+    /// Always includes the latest sensor snapshot.
     void logFix(const GpsFix& fix);
 
-    // ── Future sensor hooks (each updates snapshot + calls _writeRow) ──
-    // void logSensorUpdate(float tempC, float salinityPpt);
+    /// Update the temperature snapshot (called by WaterQualityService).
+    void updateTemperature(float tempC);
+
+    /// Update the conductivity / salinity snapshot.
+    void updateConductivity(float uScm, float psu);
 
     bool isReady() const { return _ready; }
 
@@ -51,9 +55,10 @@ private:
     char         _filename[13];     ///< "YYMMDDHH.CSV\0" (12 chars + null)
 
     // ── Current data snapshot ─────────────────────────────────
-    // Each log* method updates its fields then calls _writeRow().
-    // Columns with no new data carry their last known value.
+    // logFix() updates position; updateTemperature/Conductivity update
+    // sensor fields.  _writeRow() combines all of them into one row.
     GpsFix _snapshot;
-    // float  _snapshotTempC  = NAN;   // future: water temperature
-    // float  _snapshotSalPpt = NAN;   // future: salinity (ppt)
+    float  _snapshotTempC        = NAN;
+    float  _snapshotConductivity = NAN;
+    float  _snapshotSalinity     = NAN;
 };

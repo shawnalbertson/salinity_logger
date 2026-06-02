@@ -13,20 +13,15 @@
 //
 //    ArduinoUart
 //       └─ GpsDriver
-//    TimeService
-//    GpsService(GpsDriver, TimeService, enPin)
-//    Scheduler
-// ============================================================
-//  Object graph (constructed bottom-up by injection):
-//
-//    ArduinoUart
-//       └─ GpsDriver
 //    ArduinoSpi
 //       └─ DisplayDriver
 //    TimeService
-//    GpsService(GpsDriver, TimeService, enPin)
-//    DisplayService(DisplayDriver, GpsService, TimeService)
+//    CsvLogger(TimeService)
+//    GpsService(GpsDriver, TimeService, enPin, CsvLogger*)
+//    WaterQualityService(Wire, rtdAddr, ecAddr, CsvLogger*)
+//    DisplayService(DisplayDriver, GpsService, TimeService, WaterQualityService*)
 //    Scheduler
+// ============================================================
 #include "Scheduler.h"
 #include "GpsDriver.h"
 #include "GpsService.h"
@@ -34,9 +29,11 @@
 #include "TimeService.h"
 #include "DisplayDriver.h"
 #include "DisplayService.h"
+#include "WaterQualityService.h"
 #include "ArduinoUart.h"
 #include "ArduinoSpi.h"
 #include "config.h"
+#include <Wire.h>
 
 class SystemFsm {
 public:
@@ -44,10 +41,7 @@ public:
 
     SystemFsm();
 
-    /// Call once from Arduino setup().
     void begin();
-
-    /// Call from Arduino loop().
     void update();
 
     State state() const { return _state; }
@@ -57,18 +51,19 @@ private:
     void _enterFault(const char* reason);
 
     // ── HAL ───────────────────────────────────────────────────
-    ArduinoUart  _gpsUart;         ///< Serial1 → GPS module
-    ArduinoSpi   _displaySpi;      ///< hardware SPI → e-ink display
+    ArduinoUart  _gpsUart;
+    ArduinoSpi   _displaySpi;
 
     // ── Drivers ───────────────────────────────────────────────
     GpsDriver     _gpsDriver;
     DisplayDriver _displayDriver;
 
     // ── Services ──────────────────────────────────────────────
-    TimeService    _timeSvc;        ///< RTC + GPS time sync
-    CsvLogger      _csvLogger;      ///< SD card CSV data logger
-    GpsService     _gpsService;     ///< Duty-cycle FSM
-    DisplayService _displayService; ///< Timed e-ink refresh
+    TimeService          _timeSvc;
+    CsvLogger            _csvLogger;
+    GpsService           _gpsService;
+    WaterQualityService  _wqService;
+    DisplayService       _displayService;
 
     // ── Scheduler ─────────────────────────────────────────────
     Scheduler    _scheduler;

@@ -5,6 +5,7 @@
 #include "Logger.h"
 #include <SD.h>
 #include <Arduino.h>
+#include <math.h>
 
 static const char* TAG = "CSV_LOG";
 
@@ -35,16 +36,22 @@ void CsvLogger::logFix(const GpsFix& fix) {
     _writeRow();
 }
 
+// ── updateTemperature ────────────────────────────────────────
+void CsvLogger::updateTemperature(float tempC) {
+    _snapshotTempC = tempC;
+}
+
+// ── updateConductivity ───────────────────────────────────────
+void CsvLogger::updateConductivity(float uScm, float psu) {
+    _snapshotConductivity = uScm;
+    _snapshotSalinity     = psu;
+}
+
 // ── Private ──────────────────────────────────────────────────
 
-// Opens a new file (writing its header) whenever the UTC hour
-// changes.  Filename format: YYMMDDHH.CSV  (8.3 compliant).
 void CsvLogger::_checkRollover(const GpsDateTime& dt) {
-    if (dt.hour == _fileHour && dt.day == _fileDay) {
-        return;  // same hour – keep current file
-    }
+    if (dt.hour == _fileHour && dt.day == _fileDay) return;
 
-    // Two-digit year: e.g. 2026 → 26
     uint8_t yy = (uint8_t)(dt.year % 100);
     snprintf(_filename, sizeof(_filename), "%02u%02u%02u%02u.CSV",
              yy, dt.month, dt.day, dt.hour);
@@ -52,18 +59,14 @@ void CsvLogger::_checkRollover(const GpsDateTime& dt) {
     _fileHour = dt.hour;
     _fileDay  = dt.day;
 
-    // Write the column header once when creating a new file.
-    // If the card already has this filename (e.g. same hour after
-    // a quick power cycle) we append without a duplicate header.
     if (!SD.exists(_filename)) {
         File f = SD.open(_filename, FILE_WRITE);
         if (!f) {
             LOG_WARN(TAG, "Cannot create %s", _filename);
             return;
         }
-        // ── Column header ────────────────────────────────────
-        // Add future sensor columns here to match _writeRow().
-        f.println("timestamp_utc,latitude_deg,longitude_deg");
+        f.println("timestamp_utc,latitude_deg,longitude_deg,"
+                  "temperature_c,conductivity_uScm,salinity_psu");
         f.close();
         LOG_INFO(TAG, "Created %s", _filename);
     } else {
@@ -81,14 +84,29 @@ void CsvLogger::_writeRow() {
     char ts[21];
     _timeSvc.isoTimestamp(ts, sizeof(ts));
 
-    // ── Data row ─────────────────────────────────────────────
-    // Extend this format string when adding sensor columns.
-    // Keep in sync with the header written in _checkRollover().
-    char row[96];
-    snprintf(row, sizeof(row), "%s,%.6f,%.6f",
+    // Sensor fields: write empty string if not yet valid (isnan check).
+    char tempStr[12], ecStr[12], salStr[12];
+    if (isnan(_snapshotTempC))
+        tempStr[0] = '\0';
+    else
+        snprintf(tempStr, sizeof(tempStr), "%.3f", (double)_snapshotTempC);
+
+    if (isnan(_snapshotConductivity))
+        ecStr[0] = '\0';
+    else
+        snprintf(ecStr, sizeof(ecStr), "%.2f", (double)_snapshotConductivity);
+
+    if (isnan(_snapshotSalinity))
+        salStr[0] = '\0';
+    else
+        snprintf(salStr, sizeof(salStr), "%.4f", (double)_snapshotSalinity);
+
+    char row[128];
+    snprintf(row, sizeof(row), "%s,%.6f,%.6f,%s,%s,%s",
              ts,
-             _snapshot.latitude,
-             _snapshot.longitude);
+             (double)_snapshot.latitude,
+             (double)_snapshot.longitude,
+             tempStr, ecStr, salStr);
 
     f.println(row);
     f.close();

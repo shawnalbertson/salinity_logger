@@ -2,6 +2,7 @@
 //  DisplayService.cpp
 // ============================================================
 #include "DisplayService.h"
+#include "WaterQualityService.h"
 #include "Logger.h"
 #include "config.h"
 #include <Arduino.h>
@@ -17,10 +18,11 @@ static const char* const kMonths[] = {
 };
 
 // ── Constructor ──────────────────────────────────────────────
-DisplayService::DisplayService(DisplayDriver& driver,
-                               GpsService&    gpsSvc,
-                               TimeService&   timeSvc)
-    : _driver(driver), _gpsSvc(gpsSvc), _timeSvc(timeSvc)
+DisplayService::DisplayService(DisplayDriver&       driver,
+                               GpsService&          gpsSvc,
+                               TimeService&         timeSvc,
+                               WaterQualityService* wqSvc)
+    : _driver(driver), _gpsSvc(gpsSvc), _timeSvc(timeSvc), _wqSvc(wqSvc)
 {}
 
 // ── begin ────────────────────────────────────────────────────
@@ -30,7 +32,7 @@ void DisplayService::begin() {
         LOG_WARN(TAG, "Display init failed – display disabled");
         return;
     }
-    LOG_INFO(TAG, "Display service ready, update every %lus  TZ offset=%lds",
+    LOG_INFO(TAG, "Display service ready, update every %lu s  TZ offset=%ld s",
              (unsigned long)(CFG_DISPLAY_UPDATE_MS / 1000),
              (long)CFG_DISPLAY_TZ_OFFSET_S);
     _refresh();
@@ -48,15 +50,14 @@ void DisplayService::update() {
 
 // ── Private ──────────────────────────────────────────────────
 void DisplayService::_refresh() {
-    char timeLine[24];   // "22 May 2026 14:39:05" + NUL
-    char latLine[16];    // "44 12.123 N"          + NUL
-    char lonLine[16];    // "122 12.123 W"          + NUL
+    char timeLine[24] = {};
+    char latLine[16]  = {};
+    char lonLine[16]  = {};
+    char tempLine[16] = {};
+    char salLine[16]  = {};
 
     if (_timeSvc.needsSync()) {
-        strncpy(timeLine, "Syncing GPS...", sizeof(timeLine));
-        timeLine[sizeof(timeLine) - 1] = '\0';
-        latLine[0] = '\0';
-        lonLine[0] = '\0';
+        strncpy(timeLine, "Syncing GPS...", sizeof(timeLine) - 1);
     } else {
         _fmtDateTime(timeLine, sizeof(timeLine), _timeSvc.now(), CFG_DISPLAY_TZ_OFFSET_S);
 
@@ -65,14 +66,28 @@ void DisplayService::_refresh() {
             _fmtLat(latLine, sizeof(latLine), fix.latitude);
             _fmtLon(lonLine, sizeof(lonLine), fix.longitude);
         } else {
-            strncpy(latLine, "No fix", sizeof(latLine));
-            latLine[sizeof(latLine) - 1] = '\0';
-            lonLine[0] = '\0';
+            strncpy(latLine, "No fix", sizeof(latLine) - 1);
         }
     }
 
-    LOG_DEBUG(TAG, "Rendering: [%s] [%s] [%s]", timeLine, latLine, lonLine);
-    _driver.render(timeLine, latLine, lonLine);
+    if (_wqSvc) {
+        if (_wqSvc->hasTemperature()) {
+            snprintf(tempLine, sizeof(tempLine), "T: %.2f C",
+                     (double)_wqSvc->temperature());
+        } else {
+            strncpy(tempLine, "T: ---", sizeof(tempLine) - 1);
+        }
+        if (_wqSvc->hasSalinity()) {
+            snprintf(salLine, sizeof(salLine), "SAL:%.3f",
+                     (double)_wqSvc->salinity());
+        } else {
+            strncpy(salLine, "SAL: ---", sizeof(salLine) - 1);
+        }
+    }
+
+    LOG_DEBUG(TAG, "Rendering: [%s] [%s] [%s] [%s] [%s]",
+              timeLine, latLine, lonLine, tempLine, salLine);
+    _driver.render(timeLine, latLine, lonLine, tempLine, salLine);
 }
 
 // ── Static helpers ───────────────────────────────────────────

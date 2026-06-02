@@ -92,3 +92,25 @@ static constexpr bool     CFG_SD_ENABLE  = true;
 // ── System timing ───────────────────────────────────────────
 /// Main scheduler tick period (ms).
 static constexpr uint32_t CFG_TICK_MS = 100;
+
+// ── Atlas Scientific EZO-RTD (temperature, I2C) ─────────────
+/// Set to true to enable the EZO-RTD temperature sensor.
+static constexpr bool     CFG_WQ_ENABLE              = true;
+
+/// 7-bit I2C address of the EZO-RTD circuit (factory default 0x66).
+/// Change with the Atlas Scientific I2C address command or Tentacle Shield.
+static constexpr uint8_t  CFG_RTD_I2C_ADDR           = 0x66;
+
+/// How often to sample temperature from the EZO-RTD.
+/// Each reading takes ~600 ms of I2C processing time (non-blocking).
+static constexpr uint32_t CFG_RTD_SAMPLE_INTERVAL_MS = 5000;
+
+// ── Atlas Scientific EZO-EC (conductivity/salinity, I2C) ────
+/// 7-bit I2C address of the EZO-EC circuit (factory default 0x64).
+static constexpr uint8_t  CFG_EC_I2C_ADDR            = 0x64;
+
+/// How often to sample conductivity.  Each EC cycle first takes a
+/// fresh RTD reading for temperature compensation, so the actual
+/// pipeline per EC sample is ~1.5 s of I2C time (non-blocking).
+/// Keep this >= CFG_RTD_SAMPLE_INTERVAL_MS for sensible operation.
+static constexpr uint32_t CFG_EC_SAMPLE_INTERVAL_MS  = 30000;
