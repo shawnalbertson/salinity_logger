@@ -2,14 +2,14 @@
 // ============================================================
 //  CsvLogger.h  –  SD card CSV data logging service
 //
-//  One file per UTC hour.  8.3-compliant file naming:
-//    YYMMDDHH.CSV
-//  Examples: 26052718.CSV (2026-05-27 18:xx UTC)
-//            26052719.CSV (next hour rollover)
+//  One file per UTC day.  8.3-compliant file naming:
+//    YYMMDD.CSV
+//  Examples: 260527.CSV (2026-05-27 UTC)
+//            260528.CSV (next day rollover)
 //
-//  Rows are written on every accepted GPS fix.  Sensor snapshot
-//  fields carry their most recent value into every row; callers
-//  update them independently at their own sampling rates.
+//  A row is appended on every call to logFix() (or future
+//  logSensorUpdate() calls).  The file is fully closed after
+//  each write so spontaneous power loss never corrupts data.
 //
 //  CSV columns (v2):
 //    timestamp_utc, latitude_deg, longitude_deg,
@@ -49,10 +49,11 @@ private:
     void _writeRow();
 
     TimeService& _timeSvc;
-    bool         _ready    = false;
-    uint8_t      _fileDay  = 0;
-    uint8_t      _fileHour = 255;   ///< 255 = no file opened yet
-    char         _filename[13];     ///< "YYMMDDHH.CSV\0" (12 chars + null)
+    bool         _ready      = false;
+    uint8_t      _fileYY     = 0;    ///< 0 = no file opened yet (valid years are > 0)
+    uint8_t      _fileMonth  = 0;
+    uint8_t      _fileDay    = 0;
+    char         _filename[13];      ///< "YYMMDD.CSV\0" (10 chars + null)
 
     // ── Current data snapshot ─────────────────────────────────
     // logFix() updates position; updateTemperature/Conductivity update

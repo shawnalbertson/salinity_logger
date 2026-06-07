@@ -78,7 +78,7 @@ void DisplayService::_refresh() {
             strncpy(tempLine, "T: ---", sizeof(tempLine) - 1);
         }
         if (_wqSvc->hasSalinity()) {
-            snprintf(salLine, sizeof(salLine), "SAL:%.3f",
+            snprintf(salLine, sizeof(salLine), "SAL:%.3f PSU",
                      (double)_wqSvc->salinity());
         } else {
             strncpy(salLine, "SAL: ---", sizeof(salLine) - 1);

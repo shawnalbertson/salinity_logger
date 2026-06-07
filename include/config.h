@@ -29,7 +29,7 @@ static constexpr uint32_t CFG_GPS_POWERUP_DELAY_MS = 150;
 // ── GPS duty cycling ────────────────────────────────────────
 /// How long the GPS stays powered off between acquisition
 /// windows.  Primary knob for average system power.
-static constexpr uint32_t CFG_GPS_SLEEP_DURATION_MS = 20000;
+static constexpr uint32_t CFG_GPS_SLEEP_DURATION_MS = 60000;
 
 /// Maximum time (ms) to wait for an acceptable fix before
 /// giving up and returning to sleep (bad-sky guard).
@@ -46,7 +46,15 @@ static constexpr uint32_t CFG_GPS_ACQUIRE_TIMEOUT_MS = 90000;
 /// Set to 1 to sync on every cycle; set to 0 to never re-sync
 /// after the initial boot sync (not recommended for long
 /// deployments where clock drift matters).
-static constexpr uint16_t CFG_TIME_SYNC_INTERVAL_CYCLES = 3;
+static constexpr uint16_t CFG_TIME_SYNC_INTERVAL_CYCLES = 5;
+
+/// GPS dates outside [2024, CFG_GPS_VALID_YEAR_MAX] are treated as
+/// corrupt and rejected before they can be written to the Swan RTC.
+/// The MTK3339 occasionally emits a garbled date (~35 years ahead)
+/// due to a GPS-week-rollover firmware artifact.  The 3rd GPS week
+/// rollover is November 20, 2038; advance this constant before
+/// deploying past that date.
+static constexpr uint16_t CFG_GPS_VALID_YEAR_MAX = 2038;
 
 // ── Serial monitor ──────────────────────────────────────────
 static constexpr uint32_t CFG_SERIAL_BAUD = 115200;
@@ -68,7 +76,7 @@ static constexpr int8_t   CFG_DISPLAY_BUSY_PIN  =  -1;   // not wired to header
 
 /// How often (ms) to push fresh data to the display.
 /// E-ink refresh takes ~2–4 s; keep this well above that.
-static constexpr uint32_t CFG_DISPLAY_UPDATE_MS = 120000; // 120 seconds
+static constexpr uint32_t CFG_DISPLAY_UPDATE_MS = 60000; // 60 seconds
 
 /// Fixed UTC offset applied to RTC time before display.
 /// Does NOT automatically adjust for DST – change manually.
@@ -103,7 +111,7 @@ static constexpr uint8_t  CFG_RTD_I2C_ADDR           = 0x66;
 
 /// How often to sample temperature from the EZO-RTD.
 /// Each reading takes ~600 ms of I2C processing time (non-blocking).
-static constexpr uint32_t CFG_RTD_SAMPLE_INTERVAL_MS = 5000;
+static constexpr uint32_t CFG_RTD_SAMPLE_INTERVAL_MS = 30000;
 
 // ── Atlas Scientific EZO-EC (conductivity/salinity, I2C) ────
 /// 7-bit I2C address of the EZO-EC circuit (factory default 0x64).

@@ -83,8 +83,10 @@ void GpsDriver::update() {
 // ── Private helpers ──────────────────────────────────────────
 void GpsDriver::_applyFix() {
     _fix.valid        = true;
-    _fix.latitude     = _gps.latitudeDegrees  * (_gps.lat == 'N' ? 1.0f : -1.0f);
-    _fix.longitude    = _gps.longitudeDegrees * (_gps.lon == 'E' ? 1.0f : -1.0f);
+    // latitudeDegrees / longitudeDegrees are already signed by Adafruit_GPS
+    // (negative for S / W).  No direction multiplication needed.
+    _fix.latitude     = _gps.latitudeDegrees;
+    _fix.longitude    = _gps.longitudeDegrees;
     _fix.altitude_m   = _gps.altitude;
     _fix.speed_knots  = _gps.speed;
     _fix.course_deg   = _gps.angle;

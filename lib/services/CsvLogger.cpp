@@ -49,22 +49,32 @@ void CsvLogger::updateConductivity(float uScm, float psu) {
 
 // ── Private ──────────────────────────────────────────────────
 
+// Opens a new file (writing its header) whenever the UTC date
+// changes.  Filename format: YYMMDD.CSV  (8.3 compliant).
 void CsvLogger::_checkRollover(const GpsDateTime& dt) {
-    if (dt.hour == _fileHour && dt.day == _fileDay) return;
-
     uint8_t yy = (uint8_t)(dt.year % 100);
-    snprintf(_filename, sizeof(_filename), "%02u%02u%02u%02u.CSV",
-             yy, dt.month, dt.day, dt.hour);
+    if (yy == _fileYY && dt.month == _fileMonth && dt.day == _fileDay) {
+        return;  // same day – keep current file
+    }
 
-    _fileHour = dt.hour;
-    _fileDay  = dt.day;
+    snprintf(_filename, sizeof(_filename), "%02u%02u%02u.CSV",
+             yy, dt.month, dt.day);
 
+    _fileYY    = yy;
+    _fileMonth = dt.month;
+    _fileDay   = dt.day;
+
+    // Write the column header once when creating a new file.
+    // If this filename already exists (e.g. power cycled on the same day)
+    // we append without writing a duplicate header.
     if (!SD.exists(_filename)) {
         File f = SD.open(_filename, FILE_WRITE);
         if (!f) {
             LOG_WARN(TAG, "Cannot create %s", _filename);
             return;
         }
+        // ── Column header ────────────────────────────────────
+        // Add future sensor columns here to match _writeRow().
         f.println("timestamp_utc,latitude_deg,longitude_deg,"
                   "temperature_c,conductivity_uScm,salinity_psu");
         f.close();
@@ -101,6 +111,9 @@ void CsvLogger::_writeRow() {
     else
         snprintf(salStr, sizeof(salStr), "%.4f", (double)_snapshotSalinity);
 
+    // ── Data row ─────────────────────────────────────────────
+    // Extend this format string when adding sensor columns.
+    // Keep in sync with the header written in _checkRollover().
     char row[128];
     snprintf(row, sizeof(row), "%s,%.6f,%.6f,%s,%s,%s",
              ts,

@@ -34,10 +34,10 @@ void TimeService::begin() {
 
 // ── onFixAccepted ────────────────────────────────────────────
 void TimeService::onFixAccepted(const GpsFix& fix, uint32_t cycleNum) {
-    if (fix.utc.year < 2024) {
-        // GPS date not yet decoded (almanac cold-start lag).
-        // Keep waiting; don't corrupt the RTC with a bogus date.
-        LOG_WARN(TAG, "GPS fix has invalid date (%04u) – skipping RTC sync",
+    if (fix.utc.year < 2024 || fix.utc.year > CFG_GPS_VALID_YEAR_MAX) {
+        // Reject dates that are too early (almanac cold-start lag) or
+        // too far ahead (MTK3339 GPS-week-rollover firmware artifact).
+        LOG_WARN(TAG, "GPS fix has implausible date (%04u) – skipping RTC sync",
                  fix.utc.year);
         return;
     }
@@ -93,7 +93,9 @@ void TimeService::_writeRtc(const GpsFix& fix) {
 }
 
 bool TimeService::_rtcLooksValid() const {
-    // Year 0 (stored as 0 in STM32RTC = 2000) is the cold-start
-    // default.  Any year ≥ 2024 indicates a previous valid sync.
-    return (static_cast<uint16_t>(_rtc.getYear() + 2000) >= 2024);
+    // Accept years in the same window used to validate incoming GPS dates.
+    // This prevents a previously-written corrupt year (e.g. 2061 from the
+    // MTK3339 rollover glitch) from being treated as a valid stored time.
+    const uint16_t y = static_cast<uint16_t>(_rtc.getYear() + 2000);
+    return (y >= 2024 && y <= CFG_GPS_VALID_YEAR_MAX);
 }
