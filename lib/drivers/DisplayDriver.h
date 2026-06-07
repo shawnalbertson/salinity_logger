@@ -16,7 +16,7 @@
 //    y= 80  temperature    "T: 4.512 C"
 //    y=104  salinity       "SAL: 35.123 PSU"
 //    x=246  vertical dividing line
-//    x=250..293, y=4..123  sockeye salmon silhouette
+//    x=250..293, y=4..123  fish silhouette
 // ============================================================
 #include "ArduinoSpi.h"
 #include <Adafruit_EPD.h>
@@ -41,9 +41,9 @@ public:
                 const char* salLine);
 
 private:
-    /// Draw a vertical sockeye salmon silhouette (head up, tail down)
+    /// Draw a simple vertical fish silhouette (head up, tail down)
     /// in a 44×120 px bounding box with top-left at (sx, sy).
-    void _drawSalmon(int16_t sx, int16_t sy);
+    void _drawFish(int16_t sx, int16_t sy);
 
     Adafruit_SSD1680 _epd;
 };

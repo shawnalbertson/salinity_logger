@@ -45,74 +45,25 @@ void DisplayDriver::render(const char* timeLine,
     // ── Vertical divider ─────────────────────────────────────
     _epd.drawFastVLine(246, 0, 128, EPD_BLACK);
 
-    // ── Salmon silhouette (right panel, x = 250..293) ────────
-    _drawSalmon(250, 4);
+    // ── Fish silhouette (right panel, x = 250..293) ─────────
+    _drawFish(250, 4);
 
     _epd.display();
     LOG_DEBUG(TAG, "Display refreshed");
 }
 
-// ── _drawSalmon ───────────────────────────────────────────────
-// All coordinates are relative to (sx, sy) – the top-left corner
-// of the 44×120 px bounding box.  Head faces up, tail faces down.
-//
-// Anatomy map (local y):
-//   0.. 11  snout (tapered tip)
-//   9.. 26  head
-//  24.. 86  main body (oval, 30 px wide at centre)
-//  84.. 99  caudal peduncle (narrowing neck)
-//  97..120  forked tail (two lobes with V-notch)
-//  Side features:
-//    dorsal fin  right, y=23..52
-//    pectoral fin left,  y=34..56
-//    adipose fin right,  y=68..78  (small fleshy nub – sockeye trait)
-// ─────────────────────────────────────────────────────────────
-void DisplayDriver::_drawSalmon(int16_t sx, int16_t sy) {
+// ── _drawFish ────────────────────────────────────────────────
+// Simple fish silhouette in a 44×120 px box at (sx, sy).
+// Head faces up, tail faces down.
+void DisplayDriver::_drawFish(int16_t sx, int16_t sy) {
+    // Body – large corner radius gives an oval silhouette
+    _epd.fillRoundRect(sx+ 7, sy+ 4, 30, 80, 12, EPD_BLACK);
 
-    // ── Snout ─────────────────────────────────────────────────
-    _epd.fillTriangle(sx+22, sy+  0,
-                      sx+14, sy+ 11,
-                      sx+30, sy+ 11,  EPD_BLACK);
+    // Tail – two triangles; gap between them is the fork
+    _epd.fillTriangle(sx+22, sy+82,  sx+ 6, sy+114,  sx+18, sy+100, EPD_BLACK);
+    _epd.fillTriangle(sx+22, sy+82,  sx+38, sy+114,  sx+26, sy+100, EPD_BLACK);
 
-    // ── Head ─────────────────────────────────────────────────
-    _epd.fillRoundRect(sx+11, sy+  9, 22, 18, 5, EPD_BLACK);
-
-    // ── Body ─────────────────────────────────────────────────
-    _epd.fillRoundRect(sx+ 7, sy+ 24, 30, 62, 9, EPD_BLACK);
-
-    // ── Caudal peduncle ──────────────────────────────────────
-    _epd.fillRoundRect(sx+15, sy+ 84, 14, 16, 3, EPD_BLACK);
-
-    // ── Tail: two lobes; the V-notch is the unpainted gap ────
-    _epd.fillTriangle(sx+22, sy+ 97,   // root (top of fork)
-                      sx+ 5, sy+120,   // left tip
-                      sx+17, sy+109,   // inner left edge
-                      EPD_BLACK);
-    _epd.fillTriangle(sx+22, sy+ 97,   // root
-                      sx+39, sy+120,   // right tip
-                      sx+27, sy+109,   // inner right edge
-                      EPD_BLACK);
-
-    // ── Dorsal fin (right side, upper body) ──────────────────
-    _epd.fillTriangle(sx+36, sy+ 30,   // forward attach point
-                      sx+43, sy+ 23,   // tip
-                      sx+37, sy+ 52,   // rear attach point
-                      EPD_BLACK);
-
-    // ── Pectoral fin (left side, just behind head) ───────────
-    _epd.fillTriangle(sx+ 8, sy+ 34,   // forward attach point
-                      sx+ 1, sy+ 44,   // tip
-                      sx+ 8, sy+ 56,   // rear attach point
-                      EPD_BLACK);
-
-    // ── Adipose fin (right side, lower body) ─────────────────
-    // Small fleshy nub characteristic of salmonids
-    _epd.fillTriangle(sx+36, sy+ 68,
-                      sx+42, sy+ 73,
-                      sx+36, sy+ 78,   EPD_BLACK);
-
-    // ── Eye ──────────────────────────────────────────────────
-    _epd.fillCircle( sx+21, sy+ 15, 3, EPD_WHITE);  // socket (clears head fill)
-    _epd.drawCircle( sx+21, sy+ 15, 3, EPD_BLACK);  // iris ring
-    _epd.fillCircle( sx+21, sy+ 15, 1, EPD_BLACK);  // pupil
+    // Eye
+    _epd.fillCircle(sx+22, sy+20, 3, EPD_WHITE);
+    _epd.fillCircle(sx+22, sy+20, 2, EPD_BLACK);
 }
