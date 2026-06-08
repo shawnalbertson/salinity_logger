@@ -9,15 +9,12 @@
 //  ACQUIRING     Parsing NMEA; waiting for acceptable fix.
 //  FIX_ACCEPTED  Good fix logged; powering down this tick.
 //
-//  Time sync gating
-//  ─────────────────
-//  On the very first boot the Swan RTC is invalid.  Any GPS
-//  cycle that completes with a valid fix will call
-//  TimeService::onFixAccepted() first.  If TimeService still
-//  reports needsSync() after that call (GPS date not yet
-//  decoded), the fix is NOT logged – we power down and try
-//  again next cycle.  This prevents data records with
-//  timestamps of 2000-01-01.
+//  Time sync
+//  ─────────
+//  On the very first cold boot the Swan RTC is invalid.  Any GPS
+//  cycle that produces a valid fix calls TimeService::onFixAccepted()
+//  to write the RTC.  CSV logging is driven by a separate scheduler
+//  task and does not depend on GPS fix acquisition.
 //
 //  The power-cycle counter (_cycleCount) is passed to
 //  TimeService so it can decide whether a periodic re-sync
@@ -39,7 +36,7 @@ public:
         FIX_ACCEPTED
     };
 
-    /// @param csvLogger  Optional CSV logger; pass nullptr to disable SD logging.
+    /// @param csvLogger  Optional CSV logger for GPS snapshot updates.
     GpsService(GpsDriver& driver, TimeService& timeSvc, int16_t enPin,
                CsvLogger* csvLogger = nullptr);
 

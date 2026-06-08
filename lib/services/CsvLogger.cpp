@@ -27,13 +27,18 @@ bool CsvLogger::begin(uint8_t csPin) {
     return true;
 }
 
-// ── logFix ───────────────────────────────────────────────────
-void CsvLogger::logFix(const GpsFix& fix) {
+// ── logSample ────────────────────────────────────────────────
+void CsvLogger::logSample() {
     if (!_ready) return;
-    _snapshot = fix;
+    if (_timeSvc.needsSync()) return;
     GpsDateTime dt = _timeSvc.now();
     _checkRollover(dt);
     _writeRow();
+}
+
+// ── updateGpsFix ─────────────────────────────────────────────
+void CsvLogger::updateGpsFix(const GpsFix& fix) {
+    _snapshot = fix;
 }
 
 // ── updateTemperature ────────────────────────────────────────

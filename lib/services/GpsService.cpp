@@ -98,34 +98,31 @@ void GpsService::_powerOff() {
 }
 
 void GpsService::_handleFix(const GpsFix& fix) {
-    // Always offer the fix to TimeService first – it decides
-    // whether an RTC write is due (initial sync or periodic).
+    // Offer the fix to TimeService – it writes the RTC if a sync is due.
     _timeSvc.onFixAccepted(fix, _cycleCount);
 
-    // If the Swan RTC is still unsynced after that call, the GPS
-    // date hasn't decoded yet (MTK almanac cold-start).  Don't
-    // log data with a bad timestamp; wait for the next cycle.
+    // If the GPS date still hasn't decoded (MTK almanac cold-start),
+    // skip this cycle and wait for the next one.
     if (_timeSvc.needsSync()) {
         LOG_WARN(TAG,
                  "Cycle #%lu: fix quality OK but RTC not yet synced "
-                 "(GPS date still invalid) – skipping log, sleeping",
+                 "(GPS date still invalid) – sleeping",
                  (unsigned long)_cycleCount);
         _powerOff();
         _enterState(State::SLEEPING);
         return;
     }
 
-    // RTC is valid – stamp, log, and write to SD.
     _lastAccepted = fix;
     char ts[21];
     _timeSvc.isoTimestamp(ts, sizeof(ts));
 
-    LOG_INFO(TAG,
-             "%s, Lat %.6f,  Lon %.6f, cycle #%lu",
-             ts, fix.latitude,    fix.longitude, (unsigned long)_cycleCount);
+    LOG_INFO(TAG, "%s  Lat %.6f  Lon %.6f  cycle #%lu",
+             ts, fix.latitude, fix.longitude, (unsigned long)_cycleCount);
 
+    // Update the GPS snapshot in the logger; the sample timer writes the row.
     if (_csvLogger) {
-        _csvLogger->logFix(fix);
+        _csvLogger->updateGpsFix(fix);
     }
 
     _enterState(State::FIX_ACCEPTED);

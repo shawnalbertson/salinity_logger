@@ -4,19 +4,13 @@
 //
 //  Sampling strategy
 //  ──────────────────
-//  RTD and EC each have their own interval (config.h).
+//  RTD and EC share CFG_SAMPLE_INTERVAL_MS (config.h).
 //  Both are run on the same cooperative scheduler tick, so no
 //  RTOS needed.
 //
-//  When an EC sample is due, the service first takes a fresh
-//  RTD reading and uses that temperature for EC compensation
-//  before triggering the EC measurement.  This guarantees the
-//  conductivity reading always has the most accurate in-situ
-//  temperature available.
-//
-//  When only the RTD interval fires (between EC cycles), a
-//  temperature-only reading is taken and the snapshot is
-//  updated for display purposes.
+//  Each cycle: RTD reading is taken first for temperature
+//  compensation, then EC is measured.  Snapshots are pushed to
+//  CsvLogger; the sample timer in the scheduler writes the CSV row.
 //
 //  Pipeline timing (non-blocking):
 //    RTD read:   ~600 ms

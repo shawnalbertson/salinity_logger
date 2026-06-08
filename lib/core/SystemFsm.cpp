@@ -19,7 +19,7 @@ SystemFsm::SystemFsm()
       _timeSvc(),
       _csvLogger(_timeSvc),
       _gpsService(_gpsDriver, _timeSvc, CFG_GPS_EN_PIN,
-                  CFG_SD_ENABLE ? &_csvLogger : nullptr),
+                  CFG_SD_ENABLE ? &_csvLogger : nullptr),  // GPS updates position snapshot only
       _wqService(Wire, CFG_RTD_I2C_ADDR, CFG_EC_I2C_ADDR,
                  CFG_SD_ENABLE ? &_csvLogger : nullptr),
       _displayService(_displayDriver, _gpsService, _timeSvc,
@@ -68,6 +68,12 @@ void SystemFsm::begin() {
     _scheduler.addTask("display_svc",
                        CFG_TICK_MS,
                        [this]() { _displayService.update(); });
+
+    if (CFG_SD_ENABLE) {
+        _scheduler.addTask("csv_log",
+                           CFG_SAMPLE_INTERVAL_MS,
+                           [this]() { _csvLogger.logSample(); });
+    }
 
     _enterRunning();
 }
